@@ -9,7 +9,7 @@ import (
 
 // QuotaSnapshots 按时间升序返回范围内的额度快照，account 为空时不限账户
 func (store *Store) QuotaSnapshots(ctx context.Context, from, to time.Time, account string) ([]QuotaSnapshot, error) {
-	query := `SELECT time, account, bucket_id, window, remaining_fraction, reset_time FROM quota_snapshots WHERE time >= ? AND time < ?`
+	query := `SELECT time, account, bucket_id, "window", remaining_fraction, reset_time FROM quota_snapshots WHERE time >= ? AND time < ?`
 	args := []any{from.UnixMilli(), to.UnixMilli()}
 	if account != "" {
 		query += ` AND account = ?`
@@ -28,7 +28,7 @@ func (store *Store) LatestQuotaSnapshots(ctx context.Context, account string, si
 	if store.db.Postgres() {
 		order = "seq"
 	}
-	return store.quotaSnapshots(ctx, `SELECT time, account, bucket_id, window, remaining_fraction, reset_time FROM quota_snapshots
+	return store.quotaSnapshots(ctx, `SELECT time, account, bucket_id, "window", remaining_fraction, reset_time FROM quota_snapshots
 WHERE account = ? AND time = (SELECT MAX(time) FROM quota_snapshots WHERE account = ? AND time >= ?) ORDER BY `+order, account, account, since.UnixMilli())
 }
 
