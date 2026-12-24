@@ -1,0 +1,33 @@
+services:
+  antigravity2api:
+    image: ghcr.io/mag1cfall/antigravity2api:latest
+    container_name: antigravity2api
+    restart: unless-stopped
+    ports:
+      - "8017:8017"
+    volumes:
+      - ./data:/data
+    environment:
+      # Empty: local SQLite/files in ./data. Set in .env to use PostgreSQL, e.g.
+      # POSTGRES_URI=postgres://antigravity:antigravity@postgres:5432/antigravity2api?sslmode=disable
+      POSTGRES_URI: ${POSTGRES_URI:-}
+
+  postgres:
+    image: postgres:17-alpine
+    container_name: antigravity2api-postgres
+    profiles: ["postgres"]
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: antigravity
+      POSTGRES_PASSWORD: antigravity
+      POSTGRES_DB: antigravity2api
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U antigravity -d antigravity2api"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  postgres-data:
