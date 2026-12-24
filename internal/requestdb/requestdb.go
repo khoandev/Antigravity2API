@@ -365,6 +365,12 @@ func (store *Store) Close() error {
 	return store.db.Close()
 }
 
+// Ping verifies that the ledger database answers a query.
+func (store *Store) Ping(ctx context.Context) error {
+	var one int
+	return store.db.QueryRowContext(ctx, `SELECT 1`).Scan(&one)
+}
+
 // SetBodyCapture 设置是否保存公开协议正文与成功请求的上游尝试正文
 func (store *Store) SetBodyCapture(enabled bool) {
 	store.capture.Store(enabled)

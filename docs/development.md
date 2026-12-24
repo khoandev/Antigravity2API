@@ -74,7 +74,7 @@ pnpm run format:check
 - `Dockerfile` 含五个阶段：
   - `web`：`node:22-trixie-slim` 经 corepack 启用 pnpm，复制 `web/` 与 `internal/i18n/messages/` 构建前端
   - `build`：`golang:1.27.3-trixie` 以 `CGO_ENABLED=0` 交叉编译二进制（Go 内嵌 `time/tzdata`）
-  - `runtime`：`debian:trixie-slim` 安装 `ca-certificates`，工作目录 `/data`，`LISTEN=0.0.0.0:8017`，暴露 8017，`HEALTHCHECK` 每 30 秒运行 `antigravity2api health`（请求 `GET /health`，返回 `{"status":"ok"}`，不写访问日志），默认命令 `antigravity2api serve`
+  - `runtime`：`debian:trixie-slim` 安装 `ca-certificates`，工作目录 `/data`，`LISTEN=0.0.0.0:8017`，暴露 8017，`HEALTHCHECK` 每 30 秒运行 `antigravity2api health`（请求 `GET /health`，服务应答且请求账本与续接状态库可达时返回 `{"status":"ok"}`，数据库不可达时返回 503 `{"status":"error"}`，不写访问日志），默认命令 `antigravity2api serve`
   - `release`：基于 `runtime`，直接打入 CI `headless` 作业预编译的二进制
   - 默认终段：基于 `runtime`，复制 `build` 阶段的二进制，供本地 `docker build` 源码构建
 

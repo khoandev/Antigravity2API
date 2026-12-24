@@ -375,7 +375,7 @@ Google 会直接拒绝系统提示中含某些客户端身份句与说明文字�
 | `switch <邮箱>` | 把本机官方客户端切换到账户库中的该账户 |
 | `accounts` | 读取账户目录，按添加时间列出账户、套餐、启用状态与添加时间 |
 | `status` | 查看运行中服务与各账户的状态 |
-| `health` | 检查运行中的服务是否应答，供 Docker 健康检查使用 |
+| `health` | 检查运行中的服务与数据库是否正常应答，供 Docker 健康检查使用 |
 | `version` | 打印程序版本 |
 
 - `login` 参数：默认浏览器登录；`--code` 粘贴授权码登录；`--remote <地址> --token <令牌>` 上传到远程服务（可与 `--code` 同用）；`--proxy <URL>` 指定本次登录代理并绑定到该账户（`direct` 直连，可与其他参数同用）；`--cloud --provider <名称>` 在本机以 Continue with Google Cloud 的企业 WIF 方式登录（不与 `--code`、`--remote` 同用）

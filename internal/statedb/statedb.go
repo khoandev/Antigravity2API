@@ -2,6 +2,7 @@
 package statedb
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -98,6 +99,12 @@ func backfillParents(db *sqlconn.Conn) error {
 // Close 关闭续接状态库
 func (d *DB) Close() error {
 	return d.db.Close()
+}
+
+// Ping verifies that the state database answers a query.
+func (d *DB) Ping(ctx context.Context) error {
+	var one int
+	return d.db.QueryRowContext(ctx, `SELECT 1`).Scan(&one)
 }
 
 // Scope 返回 scope 下的续接节点存储，Responses 与 Interactions 各用一个 scope

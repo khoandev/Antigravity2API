@@ -56,6 +56,9 @@ type Deps struct {
 // shutdownTimeout 是退出时等待进行中请求的上限
 const shutdownTimeout = 10 * time.Second
 
+// healthTimeout 是健康检查等待数据库应答的上限
+const healthTimeout = 3 * time.Second
+
 // mediaLimit 是 runtime/media 的总字节上限
 const mediaLimit = 1 << 30
 
@@ -202,15 +205,22 @@ func (s *server) routes() http.Handler {
 		root.Handle("/", s.deps.UI)
 	}
 	outside := http.NewServeMux()
-	outside.HandleFunc("GET /health", health)
+	outside.HandleFunc("GET /health", s.health)
 	outside.Handle("/", s.access(securityHeaders(root)))
 	return outside
 }
 
-// health 是不写访问日志的健康检查，返回 {"status":"ok"}
-func health(w http.ResponseWriter, _ *http.Request) {
+// health 是不写访问日志的健康检查：请求账本与续接状态库都可达时返回 200 {"status":"ok"}，否则返回 503 {"status":"error"}
+func (s *server) health(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), healthTimeout)
+	defer cancel()
+	status, body := http.StatusOK, `{"status":"ok"}`
+	if err := errors.Join(s.ledger.Ping(ctx), s.states.Ping(ctx)); err != nil {
+		status, body = http.StatusServiceUnavailable, `{"status":"error"}`
+	}
 	w.Header().Set("Content-Type", "application/json")
-	w.Write([]byte(`{"status":"ok"}`))
+	w.WriteHeader(status)
+	w.Write([]byte(body))
 }
 
 // compressAdmin 以 gzip 压缩管理接口发给接受 gzip 的客户端的 JSON、CSV 与事件流响应

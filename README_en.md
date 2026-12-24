@@ -375,7 +375,7 @@ By default, the request ledger, continuation states and account/runtime state ar
 | `switch <email>` | Switch the local official client to that account of the account store |
 | `accounts` | Read the account directory and list accounts, plans, enabled state and time added |
 | `status` | Show the state of the running service and each account |
-| `health` | Check that the running service answers; used by the Docker health check |
+| `health` | Check that the running service and its databases answer; used by the Docker health check |
 | `version` | Print the program version |
 
 - `login` flags: defaults to browser sign-in; `--code` signs in with a pasted authorization code; `--remote <address> --token <token>` uploads to a remote service (combinable with `--code`); `--proxy <URL>` sets the sign-in proxy and binds it to the account (`direct` for no proxy, combinable with other flags); `--cloud --provider <name>` signs in locally with Continue with Google Cloud enterprise WIF (cannot combine with `--code` or `--remote`)
