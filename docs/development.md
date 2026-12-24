@@ -97,8 +97,10 @@ internal/
   requestdb/           # SQLite 请求账本、汇总、额度快照、日志与费用估算
   robustio/            # Windows 文件占用重试的原子替换
   service/             # 生成服务：模型解析、会话记录、请求改写、输出核对、换号与账户生命周期
+  sqlconn/             # database/sql 多方言包装：占位符转换与连接归属
   sqlitedb/            # SQLite 库的打开：连接参数、按建表语句整理表结构、空闲页回收
   statedb/             # Responses 与 Interactions 续接节点的 SQLite 存储
+  storage/             # 状态文件存储：本地原子文件与 PostgreSQL state_files 后端
   tokencount/          # Gemma 3、cl100k_base 与 o200k_base 分词的本地 token 估算
   webui/               # 内嵌管理端静态资源
 rules/                 # go:embed 内置上游拒绝句规则文件 rejected.txt
@@ -190,7 +192,7 @@ HTTP 请求
 2. 进程环境变量中的同名项覆盖文件值
 3. 启动参数 `--listen`、`--auth`、`--runtime`、`--proxy` 覆盖 `LISTEN`、`AUTH_DIR`、`RUNTIME_DIR`、`PROXY`
 
-- 取值无效的项按默认值运行，启动时每项记一条 WARN；`GET /api/settings` 的 `invalid` 列出配置项、原值与原因（`API_KEYS`、`PROXY`、`ADMIN_PASSWORD` 省略原值）
+- 取值无效的项按默认值运行，启动时每项记一条 WARN；`GET /api/settings` 的 `invalid` 列出配置项、原值与原因（`API_KEYS`、`PROXY`、`ADMIN_PASSWORD`、`POSTGRES_URI` 省略原值）；`POSTGRES_URI` 无效时服务拒绝启动并提示原因，不静默回退本地存储
 - 进程环境变量决定的项列在 `GET /api/settings` 的 `environment`，设置页锁定这些项，`PATCH /api/settings` 忽略提交的这些项（写回规则见下方保存步骤）
 
 `LISTEN` 的端口被 Windows 保留（监听返回 WSAEACCES 10013，Hyper-V、WSL2 或 Docker 的 WinNAT 保留端口段）时，服务从下一个端口起依次尝试，在第一个可监听的端口上运行并记一条 WARN；`GET /api/status` 的 `listen` 为实际地址、`reserved_listen` 为被保留的配置地址，管理端各页顶部显示两者。
@@ -229,6 +231,7 @@ HTTP 请求
 | --- | --- |
 | `LISTEN` | `host:port` |
 | `AUTH_DIR`、`RUNTIME_DIR` | 非空 |
+| `POSTGRES_URI` | 空，或以 `postgres://`、`postgresql://` 开头且能解析的 URI |
 | `CLIENT_VERSION` | `2.39.0`、`2.38.0` |
 | `PROXY` | 带主机的 `http`、`https` 或 `socks5` URL，逗号分隔 |
 | `SYSTEM_PROMPT` | `full`、`medium`、`aggressive`、`custom` |
@@ -271,7 +274,7 @@ HTTP 请求
 
 保存后的生效：
 
-- 运行配置随之替换，`LISTEN`、`AUTH_DIR` 与 `RUNTIME_DIR` 保持启动值，启动时给出 `--proxy` 时运行配置的 `PROXY` 保持该值，其余项在下一次请求生效
+- 运行配置随之替换，`LISTEN`、`AUTH_DIR`、`RUNTIME_DIR` 与 `POSTGRES_URI` 保持启动值，启动时给出 `--proxy` 时运行配置的 `PROXY` 保持该值，其余项在下一次请求生效
 - 日志级别、格式、日志文件与正文保存立即切换
 - 管理登录配置变化时撤销全部管理会话
 - 代理池换成新的 `PROXY` 列表并请求一次检测
@@ -403,10 +406,12 @@ HTTP 请求
 
 ### 运行目录
 
+设置 `POSTGRES_URI` 后，请求账本（`requests`、`hours`、`days`、`request_bodies`、`upstream_bodies`、`quota_snapshots`、`logs`）、续接状态（`states`）与账户/运行状态文件（`account.json`、`token.json`、`conversations/`、`catalogs/`、`hub/`、`rejected.txt`、`warmups.json`、`cooldowns.json`）保存到 PostgreSQL 的 `antigravity2api` schema 的表中，其余本目录内容仍在本地；不会自动迁移旧数据。
+
 | 路径 | 内容 |
 | --- | --- |
-| `requests.db` | 请求账本（SQLite，WAL），见 [运行日志与请求账本](logging.md) |
-| `states.db` | Responses 与 Interactions 已结束续接节点（SQLite，WAL） |
+| `requests.db` | 请求账本（SQLite，WAL；设置 `POSTGRES_URI` 时改为 PostgreSQL），见 [运行日志与请求账本](logging.md) |
+| `states.db` | Responses 与 Interactions 已结束续接节点（SQLite，WAL；设置 `POSTGRES_URI` 时改为 PostgreSQL） |
 | `logs/antigravity2api.log` | 服务日志，轮转文件在同目录 |
 | `logs/crash.log` | 未恢复的 panic 与致命错误 |
 | `files/<ID>`、`files/<ID>.json` | Files API 上传内容与元数据（总量上限 4 GiB） |
@@ -1012,18 +1017,19 @@ HTTP 请求
 
 | 字段 | 内容 |
 | --- | --- |
-| `values` | `.env` 叠加进程环境变量后的各项，不含 `ADMIN_PASSWORD` |
+| `values` | `.env` 叠加进程环境变量后的各项，不含 `ADMIN_PASSWORD`；`POSTGRES_URI` 的密码以 `***` 遮盖 |
 | `admin_password_set` | 是否已设置管理密码 |
 | `restart_required` | 需要重启才生效的项 |
 | `invalid` | 取值无效而按默认值运行的项：`[{"key","value","reason"}]` |
 | `environment` | 由进程环境变量决定的配置项名列表（`string[]`） |
 
 - `values` 不叠加启动参数，各值按写回 `.env` 的格式写成文本（见“配置”）
-- `restart_required` 列出该配置叠加启动参数后与启动值不同的 `LISTEN`、`AUTH_DIR`、`RUNTIME_DIR`
+- `restart_required` 列出该配置叠加启动参数后与启动值不同的 `LISTEN`、`AUTH_DIR`、`RUNTIME_DIR`、`POSTGRES_URI`
 
 `PATCH /api/settings` 接受 `{"values": {键: 文本值}}`：
 
 - 忽略进程环境变量决定的项，只合并提交的其余键，校验失败返回 400 `invalid_settings`
+- 提交的 `POSTGRES_URI` 含遮盖掩码 `***` 时，把保存值中的对应密码合并回来
 - 提交 `ADMIN_PASSWORD` 时以提交值（含空串）替换密码，省略时保持原值；管理端只在密码输入框非空时提交该键
 
 `GET /api/prompt/templates` 返回 `{tiers, sections}`，供自定义档的编辑器载入预设与按段编辑：

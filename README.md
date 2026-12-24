@@ -232,7 +232,7 @@ GET    /ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateCon
 
 - **访问与登录**：浏览器打开 `http://127.0.0.1:8017/` 进入管理端（接口位于 `/api/*`）；本机回环地址免登录，设置 `ADMIN_AUTH_ENABLED=true`、`ADMIN_USERNAME` 与 `ADMIN_PASSWORD` 后可从其他设备登录
 - **反向代理**：经反向代理访问时原样转发 `Host`（如 nginx `proxy_set_header Host $http_host;`），管理端按访问域名识别远程访问并要求登录
-- **配置生效**：设置页保存的配置写回 `.env`；`LISTEN`、`AUTH_DIR` 与 `RUNTIME_DIR` 重启生效，其余项下一次请求生效
+- **配置生效**：设置页保存的配置写回 `.env`；`LISTEN`、`AUTH_DIR`、`RUNTIME_DIR` 与 `POSTGRES_URI` 重启生效，其余项下一次请求生效
 - **在线更新**：设置页“关于”显示 GitHub 最新发行版，确认后经 `PROXY` 下载对应平台发行包、替换程序并重启；Docker 部署随镜像更新
 
 ## 客户端接入
@@ -309,6 +309,7 @@ Google 会直接拒绝系统提示中含某些客户端身份句与说明文字�
 | `API_KEY_NAMES` | API key 备注名（`key:备注名`，逗号分隔），在管理端显示 | 空 |
 | `AUTH_DIR` | 账户目录 | `auth` |
 | `RUNTIME_DIR` | 运行数据目录（账本、日志、文件、媒体、会话与目录缓存） | `runtime` |
+| `POSTGRES_URI` | PostgreSQL 连接地址；为空时请求账本、续接状态与状态文件保存在本地，填写后这些状态保存到 PostgreSQL 的 `antigravity2api` schema（上传文件、媒体与日志文件仍在本地），不会自动迁移本地数据，重启服务后生效 | 空 |
 | `HIDE_DOCK_ICON` | macOS 桌面版只在菜单栏显示图标，不显示 Dock 图标 | `false` |
 | `CLIENT_VERSION` | 对上游声明的 Antigravity 官方客户端版本：`2.39.0` 或 `2.38.0` | `2.39.0` |
 | `PROXY` | 全局 HTTP、HTTPS 或 SOCKS5 代理（逗号分隔组成代理池） | 空 |
@@ -359,6 +360,10 @@ Google 会直接拒绝系统提示中含某些客户端身份句与说明文字�
 - `REQUEST_LOG_BODIES`：保存公开请求与响应正文和成功请求的上游尝试正文，失败请求的上游尝试正文始终保存；各截断到 64 KiB，各保留最近 1000 条
 
 进程环境变量覆盖 `.env` 中的同名项。
+
+### 数据存储
+
+默认情况下，请求账本、续接状态与账户/运行状态保存在 `RUNTIME_DIR` 与 `AUTH_DIR` 下的 SQLite 数据库和文件中。设置 `POSTGRES_URI` 后，请求账本（含日志表）、`states` 续接状态与上述状态文件保存到 PostgreSQL 的 `antigravity2api` schema；Files API 上传文件、生成媒体、日志文件与官方客户端数据仍在本地目录。切换存储不会自动迁移旧数据，配置在重启服务后生效；设置页显示时密码会被遮盖。
 
 ## 命令行
 

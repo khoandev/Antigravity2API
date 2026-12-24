@@ -5,11 +5,11 @@ import (
 	"encoding/json"
 	"log/slog"
 	"math/rand/v2"
-	"os"
 	"path/filepath"
 	"time"
 
 	"github.com/Mag1cFall/Antigravity2API/internal/antigravity"
+	"github.com/Mag1cFall/Antigravity2API/internal/storage"
 )
 
 // bootDelay 为虚拟进程启动到第一次 loadCodeAssist 的最短间隔，官方冷启动现场为 0.22–0.53 s
@@ -48,7 +48,7 @@ func (s *Service) hubPath(id string) string {
 // loadHub 读取账户的虚拟 Hub 状态，文件不存在时为初始状态
 func loadHub(path string) antigravity.HubState {
 	var state antigravity.HubState
-	if data, err := os.ReadFile(path); err == nil {
+	if data, err := storage.ReadFile(path); err == nil {
 		json.Unmarshal(data, &state)
 	}
 	return state
@@ -57,13 +57,10 @@ func loadHub(path string) antigravity.HubState {
 // saveHub 返回把虚拟 Hub 状态写入 path 的函数
 func saveHub(path string) func(antigravity.HubState) error {
 	return func(state antigravity.HubState) error {
-		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-			return err
-		}
 		data, err := json.Marshal(state)
 		if err != nil {
 			return err
 		}
-		return os.WriteFile(path, data, 0o600)
+		return storage.WriteFile(path, data, 0o600)
 	}
 }

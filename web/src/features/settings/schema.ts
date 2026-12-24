@@ -30,6 +30,17 @@ export function validProxy(value: string) {
   }
 }
 
+// validPostgresURI accepts empty values or postgres:// and postgresql:// URIs.
+function validPostgresURI(value: string) {
+  if (value === '') return true
+  try {
+    const url = new URL(value)
+    return ['postgres:', 'postgresql:'].includes(url.protocol)
+  } catch {
+    return false
+  }
+}
+
 // validBaseURL 判断媒体链接地址为空或为 http、https URL
 function validBaseURL(value: string) {
   if (value === '') return true
@@ -63,6 +74,7 @@ interface SchemaMessages {
   errAdminPassword: string
   errMediaBase: string
   errHedge: string
+  errPostgresURI: string
 }
 
 // settingsSchema 与 internal/config 的 Validate 规则一致，字段名即 .env 配置项，passwordSet 表示已保存过管理密码；API_KEYS 在接入页、MODEL_MAPPING 在模型页单独保存
@@ -73,6 +85,7 @@ export function settingsSchema(m: SchemaMessages, passwordSet: boolean) {
       LISTEN: z.string().trim().refine(validListen, m.errListen),
       AUTH_DIR: z.string().trim().min(1, m.errRequired),
       RUNTIME_DIR: z.string().trim().min(1, m.errRequired),
+      POSTGRES_URI: z.string().trim().refine(validPostgresURI, m.errPostgresURI),
       HIDE_DOCK_ICON: z.boolean(),
       CLIENT_VERSION: z.enum(['2.39.0', '2.38.0']),
       MEDIA_OUTPUT: z.enum(['inline', 'url']),
@@ -154,6 +167,7 @@ export function toForm(settings: Settings): SettingsForm {
     LISTEN: v('LISTEN'),
     AUTH_DIR: v('AUTH_DIR'),
     RUNTIME_DIR: v('RUNTIME_DIR'),
+    POSTGRES_URI: v('POSTGRES_URI'),
     HIDE_DOCK_ICON: bool('HIDE_DOCK_ICON'),
     CLIENT_VERSION: (v('CLIENT_VERSION') || '2.39.0') as SettingsForm['CLIENT_VERSION'],
     MEDIA_OUTPUT: v('MEDIA_OUTPUT') as SettingsForm['MEDIA_OUTPUT'],

@@ -8,7 +8,6 @@ import (
 	"log/slog"
 	"math"
 	"net/http"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -17,6 +16,7 @@ import (
 	"github.com/Mag1cFall/Antigravity2API/internal/antigravity"
 	"github.com/Mag1cFall/Antigravity2API/internal/auth"
 	"github.com/Mag1cFall/Antigravity2API/internal/requestdb"
+	"github.com/Mag1cFall/Antigravity2API/internal/storage"
 )
 
 const (
@@ -38,7 +38,7 @@ type warmup struct {
 // loadWarmups 读取各账户各周额度桶最近一次唤醒的时间，文件不存在或无法解析时为空
 func loadWarmups(path string) map[string]map[string]time.Time {
 	warmups := make(map[string]map[string]time.Time)
-	if data, err := os.ReadFile(path); err == nil {
+	if data, err := storage.ReadFile(path); err == nil {
 		json.Unmarshal(data, &warmups)
 	}
 	return warmups
@@ -71,7 +71,7 @@ func (s *Service) Warmup(ctx context.Context) {
 		data, err := json.Marshal(s.warmed)
 		s.mu.Unlock()
 		if err == nil {
-			err = os.WriteFile(filepath.Join(s.live.Load().RuntimeDir, warmupsFile), data, 0o600)
+			err = storage.WriteFile(filepath.Join(s.live.Load().RuntimeDir, warmupsFile), data, 0o600)
 		}
 		if err != nil {
 			slog.Warn("保存周额度唤醒记录失败 | 错误="+err.Error(), "source", "service")

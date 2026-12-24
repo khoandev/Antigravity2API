@@ -1023,6 +1023,9 @@ export const messages: Catalog = {
     runtimeDir: '実行データディレクトリ',
     runtimeDirHint:
       'リクエスト記録 requests.db、ログ、Files API でアップロードしたファイルを保存します。',
+    postgresURI: 'PostgreSQL URI',
+    postgresURIHint:
+      '任意。空欄の場合はリクエスト記録と状態をローカルファイルに保存します。指定するとリクエスト記録、継続状態、実行状態ファイルを antigravity2api スキーマに保存します。サービス再起動後に反映されます。',
     hideDock: 'Dock アイコンを隠す',
     hideDockHint: 'メニューバーにのみアイコンを表示します。保存するとすぐに反映されます。',
     clientVersion: '再現するクライアントバージョン',
@@ -1253,6 +1256,7 @@ export const messages: Catalog = {
       '環境変数 {key} で指定されています。環境変数を変更してサービスを再起動すると反映されます。',
     loadFailed: '設定を読み込めません',
     errListen: 'host:port を入力してください。ポートは 1～65535 です（例：127.0.0.1:8017）。',
+    errPostgresURI: 'postgres:// または postgresql:// で始まる URI を入力するか、空欄にしてください。',
     errRequired: '入力してください。',
     errProxy:
       '1 行に 1 つ、http://、https://、socks5:// で始まりパスを含まないアドレスを入力するか、空欄にしてください。',

@@ -1032,6 +1032,9 @@ export const messages: Catalog = {
     runtimeDir: 'Laufzeitverzeichnis',
     runtimeDirHint:
       'Enthält die Anfragedatenbank requests.db, Protokolle und über die Files API hochgeladene Dateien.',
+    postgresURI: 'PostgreSQL-URI',
+    postgresURIHint:
+      'Optional. Leer lässt Anfragen und Status in lokalen Dateien. Gesetzt werden Anfragedatenbank, Fortsetzungsstatus und Laufzeitstatus im Schema antigravity2api gespeichert. Wirkt nach Neustart des Dienstes.',
     hideDock: 'Dock-Symbol ausblenden',
     hideDockHint: 'Zeigt das Symbol nur in der Menüleiste. Gilt sofort nach dem Speichern.',
     clientVersion: 'Simulierte Client-Version',
@@ -1264,6 +1267,7 @@ export const messages: Catalog = {
       'Durch die Umgebungsvariable {key} festgelegt. Ändern Sie die Umgebungsvariable und starten Sie den Dienst neu, damit die Änderung gilt.',
     loadFailed: 'Einstellungen konnten nicht geladen werden',
     errListen: 'Geben Sie host:port mit einem Port von 1 bis 65535 ein, z. B. 127.0.0.1:8017.',
+    errPostgresURI: 'Geben Sie eine postgres://- oder postgresql://-URI ein oder lassen Sie das Feld leer.',
     errRequired: 'Pflichtfeld.',
     errProxy:
       'Geben Sie pro Zeile eine Adresse ohne Pfad ein, die mit http://, https:// oder socks5:// beginnt, oder lassen Sie das Feld leer.',

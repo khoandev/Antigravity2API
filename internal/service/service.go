@@ -13,7 +13,6 @@ import (
 	"math/rand/v2"
 	"net/http"
 	"net/url"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -30,6 +29,7 @@ import (
 	"github.com/Mag1cFall/Antigravity2API/internal/prompt"
 	"github.com/Mag1cFall/Antigravity2API/internal/proxypool"
 	"github.com/Mag1cFall/Antigravity2API/internal/requestdb"
+	"github.com/Mag1cFall/Antigravity2API/internal/storage"
 )
 
 var _ antigravity.Service = (*Service)(nil)
@@ -133,7 +133,7 @@ func New(store *auth.Store, options Options) (*Service, error) {
 		return nil, err
 	}
 	pool := balancer.New(cfg.AccountConcurrency)
-	if data, err := os.ReadFile(filepath.Join(cfg.RuntimeDir, cooldownsFile)); err == nil {
+	if data, err := storage.ReadFile(filepath.Join(cfg.RuntimeDir, cooldownsFile)); err == nil {
 		var saved map[string]map[string]time.Time
 		if json.Unmarshal(data, &saved) == nil {
 			pool.RestoreCooldowns(saved)
@@ -189,7 +189,7 @@ type savedModel struct {
 // loadCatalogs 读取目录下各账户的 <ID>.json 公开目录，目录不存在时为空
 func loadCatalogs(dir string) (map[string][]antigravity.CatalogModel, error) {
 	catalogs := make(map[string][]antigravity.CatalogModel)
-	entries, err := os.ReadDir(dir)
+	entries, err := storage.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return catalogs, nil
 	}
@@ -201,7 +201,7 @@ func loadCatalogs(dir string) (map[string][]antigravity.CatalogModel, error) {
 		if !ok {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		data, err := storage.ReadFile(filepath.Join(dir, entry.Name()))
 		if err != nil {
 			return nil, err
 		}
@@ -227,10 +227,7 @@ func (s *Service) setModels(id string, models []antigravity.CatalogModel) {
 		saved[i] = savedModel{ID: model.ID, Agent: model.Agent, Kind: model.Kind, CatalogModel: model}
 	}
 	data, _ := json.Marshal(saved)
-	err := os.MkdirAll(dir, 0o700)
-	if err == nil {
-		err = os.WriteFile(filepath.Join(dir, id+".json"), data, 0o600)
-	}
+	err := storage.WriteFile(filepath.Join(dir, id+".json"), data, 0o600)
 	if err != nil {
 		slog.Warn("保存账户目录失败 | 错误="+err.Error(), "source", id)
 	}
@@ -533,7 +530,7 @@ func (s *Service) Refresh(ctx context.Context) error {
 func (s *Service) forget() {
 	for _, name := range []string{"catalogs", "hub"} {
 		dir := filepath.Join(s.live.Load().RuntimeDir, name)
-		entries, _ := os.ReadDir(dir)
+		entries, _ := storage.ReadDir(dir)
 		for _, entry := range entries {
 			id, ok := strings.CutSuffix(entry.Name(), ".json")
 			if _, known := s.store.Account(id); !ok || known {
@@ -541,7 +538,7 @@ func (s *Service) forget() {
 			}
 			delete(s.catalogs, id)
 			delete(s.rawCatalogs, id)
-			if err := os.Remove(filepath.Join(dir, entry.Name())); err != nil {
+			if err := storage.Remove(filepath.Join(dir, entry.Name())); err != nil {
 				slog.Warn("删除已移除账户的运行数据失败 | 错误="+err.Error(), "source", id)
 			}
 		}
@@ -995,7 +992,7 @@ func (s *Service) saveCooldowns() {
 	defer s.saving.Unlock()
 	data, err := json.Marshal(s.pool.Cooldowns())
 	if err == nil {
-		err = os.WriteFile(filepath.Join(s.live.Load().RuntimeDir, cooldownsFile), data, 0o600)
+		err = storage.WriteFile(filepath.Join(s.live.Load().RuntimeDir, cooldownsFile), data, 0o600)
 	}
 	if err != nil {
 		slog.Warn("保存冷却失败 | 错误="+err.Error(), "source", "service")

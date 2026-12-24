@@ -46,7 +46,11 @@ func (store *Store) Logs(ctx context.Context, query LogQuery) ([]Log, int64, err
 	}
 	if query.Search != "" {
 		pattern := likePattern(query.Search)
-		clause += ` AND (message LIKE ? ESCAPE '\' OR data LIKE ? ESCAPE '\')`
+		like := "LIKE"
+		if store.db.Postgres() {
+			like = "ILIKE"
+		}
+		clause += ` AND (message ` + like + ` ? ESCAPE '\' OR data ` + like + ` ? ESCAPE '\')`
 		args = append(args, pattern, pattern)
 	}
 	if query.Before > 0 {
@@ -87,6 +91,9 @@ func (store *Store) Logs(ctx context.Context, query LogQuery) ([]Log, int64, err
 func (store *Store) ClearLogs(ctx context.Context, before time.Time) error {
 	if _, err := store.db.ExecContext(ctx, `DELETE FROM logs WHERE time <= ?`, before.UnixMilli()); err != nil {
 		return err
+	}
+	if store.db.Postgres() {
+		return nil
 	}
 	return sqlitedb.Reclaim(ctx, store.db)
 }

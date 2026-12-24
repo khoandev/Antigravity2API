@@ -34,6 +34,7 @@ import (
 	"github.com/Mag1cFall/Antigravity2API/internal/proxypool"
 	"github.com/Mag1cFall/Antigravity2API/internal/requestdb"
 	"github.com/Mag1cFall/Antigravity2API/internal/service"
+	"github.com/Mag1cFall/Antigravity2API/internal/storage"
 	"github.com/Mag1cFall/Antigravity2API/internal/webui"
 )
 
@@ -82,6 +83,11 @@ func load(overrides config.Overrides) (config.Config, error) {
 	if err != nil {
 		return config.Config{}, err
 	}
+	for _, item := range cfg.Invalid {
+		if item.Key == "POSTGRES_URI" {
+			return config.Config{}, fmt.Errorf("POSTGRES_URI 无效: %s", item.Reason)
+		}
+	}
 	if err := config.ValidateProxies(overrides.Proxy); err != nil {
 		return config.Config{}, err
 	}
@@ -102,8 +108,15 @@ func openStore(name string, args []string) (*auth.Store, []string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	if err := storage.Init(cfg.PostgresURI); err != nil {
+		return nil, nil, err
+	}
 	store, err := auth.Open(cfg.AuthDir, proxyOf(liveOf(cfg)))
-	return store, flags.Args(), err
+	if err != nil {
+		storage.Close()
+		return nil, nil, err
+	}
+	return store, flags.Args(), nil
 }
 
 // liveOf 把配置放进运行期可替换的指针
@@ -183,6 +196,10 @@ func relaunch(args []string) error {
 
 // serve 装配日志、账本、账户库与服务，在 cfg.Listen 上运行到 ctx 结束，ready 在开始监听后以实际监听地址调用，restart 在在线更新安装完成后调用，accounts 见 app.Deps.Accounts
 func serve(ctx context.Context, host string, cfg config.Config, overrides config.Overrides, ready func(address string), restart func(), accounts func(list []byte)) error {
+	if err := storage.Init(cfg.PostgresURI); err != nil {
+		return err
+	}
+	defer storage.Close()
 	live := liveOf(cfg)
 	logger, err := logging.New(filepath.Join(cfg.RuntimeDir, "logs"), cfg.LogLevel, cfg.LogFormat, cfg.LogFile, cfg.LogMaxTotalMB)
 	if err != nil {
@@ -257,6 +274,10 @@ func loginCommand(ctx context.Context, args []string) error {
 		if err != nil {
 			return err
 		}
+		if err := storage.Init(cfg.PostgresURI); err != nil {
+			return err
+		}
+		defer storage.Close()
 		store, err := auth.Open(cfg.AuthDir, proxy)
 		if err != nil {
 			return err
@@ -294,6 +315,10 @@ func loginCommand(ctx context.Context, args []string) error {
 	if *remote != "" {
 		return pair(ctx, *remote, *token, app.PairingUpload{Token: *authorized, Device: device, Proxy: bound})
 	}
+	if err := storage.Init(cfg.PostgresURI); err != nil {
+		return err
+	}
+	defer storage.Close()
 	store, err := auth.Open(cfg.AuthDir, proxy)
 	if err != nil {
 		return err
@@ -369,6 +394,7 @@ func importCommand(ctx context.Context, args []string) error {
 	if err != nil {
 		return err
 	}
+	defer storage.Close()
 	accounts, err := auth.ImportOfficial(ctx, store)
 	if err != nil {
 		return err
@@ -385,6 +411,7 @@ func switchCommand(args []string) error {
 	if err != nil {
 		return err
 	}
+	defer storage.Close()
 	if len(rest) != 1 {
 		return errors.New("用法: antigravity2api switch [参数] <账户邮箱>")
 	}
@@ -401,6 +428,7 @@ func accountsCommand(args []string) error {
 	if err != nil {
 		return err
 	}
+	defer storage.Close()
 	writer := tabwriter.NewWriter(os.Stdout, 0, 4, 2, ' ', 0)
 	fmt.Fprintln(writer, "账户\t套餐\t状态\t添加时间")
 	for _, account := range store.Accounts() {

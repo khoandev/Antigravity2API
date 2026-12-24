@@ -183,8 +183,14 @@ func quoteIdentifier(name string) string {
 	return `"` + strings.ReplaceAll(name, `"`, `""`) + `"`
 }
 
+// ReclaimConn 是 Reclaim 需要的连接方法，*sql.DB 与包装后的连接都满足
+type ReclaimConn interface {
+	QueryContext(ctx context.Context, query string, args ...any) (*sql.Rows, error)
+	ExecContext(ctx context.Context, query string, args ...any) (sql.Result, error)
+}
+
 // Reclaim 把空闲页交还文件系统并截短 WAL 文件，incremental_vacuum 每交还一页返回一行，读完全部行才交还全部空闲页
-func Reclaim(ctx context.Context, db *sql.DB) error {
+func Reclaim(ctx context.Context, db ReclaimConn) error {
 	rows, err := db.QueryContext(ctx, `PRAGMA incremental_vacuum`)
 	if err != nil {
 		return fmt.Errorf("交还空闲页: %w", err)

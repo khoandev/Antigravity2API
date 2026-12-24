@@ -6,14 +6,13 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strconv"
 	"sync"
 	"time"
 
 	"github.com/Mag1cFall/Antigravity2API/internal/prompt"
-	"github.com/Mag1cFall/Antigravity2API/internal/robustio"
+	"github.com/Mag1cFall/Antigravity2API/internal/storage"
 	"github.com/Mag1cFall/Antigravity2API/rules"
 )
 
@@ -56,10 +55,10 @@ type rejectedStatus struct {
 func newRejectedFeed(s *server) *rejectedFeed {
 	feed := &rejectedFeed{server: s, list: string(rules.Rejected)}
 	path := feed.path()
-	if data, err := os.ReadFile(path); err == nil {
+	if data, err := storage.ReadFile(path); err == nil {
 		if saved, err := prompt.ParseRejected(string(data)); err == nil && version(saved.Version) > version(feed.parsed().Version) {
 			feed.list, feed.remote = string(data), true
-			if info, err := os.Stat(path); err == nil {
+			if info, err := storage.Stat(path); err == nil {
 				feed.updated = info.ModTime()
 			}
 		}
@@ -164,11 +163,7 @@ func (f *rejectedFeed) store(data []byte, etag string) error {
 	if version(downloaded.Version) < version(current.Version) || f.remote && string(data) == f.list {
 		return nil
 	}
-	temporary := f.path() + ".tmp"
-	if err := os.WriteFile(temporary, data, 0o644); err != nil {
-		return err
-	}
-	if err := robustio.Rename(temporary, f.path()); err != nil {
+	if err := storage.WriteFile(f.path(), data, 0o644); err != nil {
 		return err
 	}
 	f.list, f.remote, f.updated = string(data), true, time.Now()

@@ -53,6 +53,9 @@ func (s *server) updateSettings(w http.ResponseWriter, r *http.Request) {
 	for _, key := range cfg.Environment {
 		delete(input.Values, key)
 	}
+	if submitted, ok := input.Values["POSTGRES_URI"]; ok {
+		input.Values["POSTGRES_URI"] = config.MergePostgresURI(submitted, saved.PostgresURI)
+	}
 	if err := cfg.Set(input.Values); err != nil {
 		writeError(w, http.StatusBadRequest, "invalid_settings", err.Error())
 		return
@@ -71,7 +74,7 @@ func (s *server) updateSettings(w http.ResponseWriter, r *http.Request) {
 	}
 	running := cfg
 	s.deps.Overrides.Apply(&running)
-	running.Listen, running.AuthDir, running.RuntimeDir = s.boot.Listen, s.boot.AuthDir, s.boot.RuntimeDir
+	running.Listen, running.AuthDir, running.RuntimeDir, running.PostgresURI = s.boot.Listen, s.boot.AuthDir, s.boot.RuntimeDir, s.boot.PostgresURI
 	s.live.Store(&running)
 	antigravity.SetClientVersion(running.ClientVersion)
 	s.deps.Logger.SetLevel(running.LogLevel)
@@ -92,6 +95,7 @@ func (s *server) updateSettings(w http.ResponseWriter, r *http.Request) {
 func (s *server) settings(saved config.Config) settings {
 	values := saved.Values()
 	delete(values, "ADMIN_PASSWORD")
+	values["POSTGRES_URI"] = config.MaskPostgresURI(saved.PostgresURI)
 	effective := saved
 	s.deps.Overrides.Apply(&effective)
 	restart := []string{}

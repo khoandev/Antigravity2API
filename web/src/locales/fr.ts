@@ -1033,6 +1033,9 @@ export const messages: Catalog = {
     runtimeDir: 'Dossier des données d’exécution',
     runtimeDirHint:
       'Contient le registre des requêtes requests.db, les journaux et les fichiers importés via la Files API.',
+    postgresURI: 'URI PostgreSQL',
+    postgresURIHint:
+      'Facultatif. Vide conserve le registre et l’état dans des fichiers locaux. Renseigné, le registre, les états de continuation et les fichiers d’état d’exécution sont enregistrés dans le schéma antigravity2api. Prend effet après redémarrage du service.',
     hideDock: 'Masquer l’icône du Dock',
     hideDockHint:
       'Affiche l’icône uniquement dans la barre des menus. Prend effet dès l’enregistrement.',
@@ -1269,6 +1272,7 @@ export const messages: Catalog = {
       'Défini par la variable d’environnement {key}. Modifiez-la et redémarrez le service pour l’appliquer.',
     loadFailed: 'Impossible de charger les paramètres',
     errListen: 'Saisissez host:port avec un port de 1 à 65535, par exemple 127.0.0.1:8017.',
+    errPostgresURI: 'Saisissez une URI postgres:// ou postgresql://, ou laissez vide.',
     errRequired: 'Champ obligatoire.',
     errProxy:
       'Saisissez une adresse par ligne commençant par http://, https:// ou socks5:// sans chemin, ou laissez vide.',

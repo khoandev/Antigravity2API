@@ -84,6 +84,7 @@ const fieldSection: Record<keyof SettingsForm, Section> = {
   LISTEN: 'service',
   AUTH_DIR: 'service',
   RUNTIME_DIR: 'service',
+  POSTGRES_URI: 'service',
   HIDE_DOCK_ICON: 'service',
   CLIENT_VERSION: 'service',
   MEDIA_OUTPUT: 'service',
@@ -119,7 +120,12 @@ const fieldSection: Record<keyof SettingsForm, Section> = {
 }
 
 // restartKeys 是 internal/config 的 RestartKeys，重启服务后才生效
-const restartKeys = new Set(['LISTEN', 'AUTH_DIR', 'RUNTIME_DIR'])
+const restartKeys: Record<string, true> = {
+  LISTEN: true,
+  AUTH_DIR: true,
+  RUNTIME_DIR: true,
+  POSTGRES_URI: true,
+}
 
 // macDesktop 表示页面运行在 macOS 桌面版中，只有这时显示隐藏 Dock 图标一项
 const macDesktop = isDesktop && navigator.userAgent.includes('Mac')
@@ -130,6 +136,7 @@ function restartLabels(m: Catalog['settings'], keys: string[]) {
     LISTEN: m.listen,
     AUTH_DIR: m.authDir,
     RUNTIME_DIR: m.runtimeDir,
+    POSTGRES_URI: m.postgresURI,
   }
   return keys.map((key) => names[key] ?? key)
 }
@@ -529,7 +536,7 @@ function SettingsEditor({
       <Tooltip label={fill(m.environmentHint, { key })}>
         <Tag>{m.environment}</Tag>
       </Tooltip>
-    ) : restartKeys.has(key) ? (
+    ) : restartKeys[key] ? (
       <Tag>{m.restart}</Tag>
     ) : undefined
   // lock 在配置项由进程环境变量决定时禁用该行的控件
@@ -547,7 +554,7 @@ function SettingsEditor({
     'aria-describedby': errors[key] ? key + '-error' : key + '-hint',
   })
   const text = (
-    key: 'LISTEN' | 'AUTH_DIR' | 'RUNTIME_DIR' | 'MEDIA_BASE_URL' | 'ADMIN_USERNAME',
+    key: 'LISTEN' | 'AUTH_DIR' | 'RUNTIME_DIR' | 'POSTGRES_URI' | 'MEDIA_BASE_URL' | 'ADMIN_USERNAME',
     label: string,
     hint: string,
     extra?: {
@@ -747,6 +754,9 @@ function SettingsEditor({
         {text('LISTEN', m.listen, m.listenHint)}
         {text('AUTH_DIR', m.authDir, m.authDirHint, { browse: true })}
         {text('RUNTIME_DIR', m.runtimeDir, m.runtimeDirHint, { browse: true })}
+        {text('POSTGRES_URI', m.postgresURI, m.postgresURIHint, {
+          placeholder: 'postgres://user:password@host:5432/database',
+        })}
         {macDesktop && toggle('HIDE_DOCK_ICON', m.hideDock, m.hideDockHint)}
         {lock(
           'CLIENT_VERSION',

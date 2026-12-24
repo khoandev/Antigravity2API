@@ -7,7 +7,6 @@ import (
 	"encoding/json"
 	"io"
 	"maps"
-	"os"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -20,7 +19,7 @@ import (
 
 	"github.com/Mag1cFall/Antigravity2API/internal/antigravity"
 	"github.com/Mag1cFall/Antigravity2API/internal/prompt"
-	"github.com/Mag1cFall/Antigravity2API/internal/robustio"
+	"github.com/Mag1cFall/Antigravity2API/internal/storage"
 	"github.com/Mag1cFall/Antigravity2API/internal/tokencount"
 )
 
@@ -94,21 +93,21 @@ type conversations struct {
 // openConversations 读取 dir 下未过期的会话记录并删除写入中断留下的临时文件，目录不存在时创建
 func openConversations(dir string) (*conversations, error) {
 	c := &conversations{dir: dir, items: make(map[string]*conversation), now: time.Now}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	if err := storage.MkdirAll(dir, 0o700); err != nil {
 		return nil, err
 	}
-	entries, err := os.ReadDir(dir)
+	entries, err := storage.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
 	for _, entry := range entries {
 		if strings.HasPrefix(entry.Name(), conversationTemp) {
-			os.Remove(filepath.Join(dir, entry.Name()))
+			storage.Remove(filepath.Join(dir, entry.Name()))
 		}
 		if !strings.HasSuffix(entry.Name(), ".json") {
 			continue
 		}
-		data, err := os.ReadFile(filepath.Join(dir, entry.Name()))
+		data, err := storage.ReadFile(filepath.Join(dir, entry.Name()))
 		if err != nil {
 			return nil, err
 		}
@@ -390,26 +389,13 @@ func (c *conversations) snapshot(item *conversation) conversation {
 	return copied
 }
 
-// save 先写同目录临时文件再替换会话文件
+// save atomically replaces the conversation file through storage.
 func (c *conversations) save(item *conversation) error {
 	data, err := json.Marshal(item)
 	if err != nil {
 		return err
 	}
-	path := filepath.Join(c.dir, item.Cascade+".json")
-	temp, err := os.CreateTemp(c.dir, conversationTemp+"*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(temp.Name())
-	if _, err := temp.Write(data); err != nil {
-		temp.Close()
-		return err
-	}
-	if err := temp.Close(); err != nil {
-		return err
-	}
-	return robustio.Rename(temp.Name(), path)
+	return storage.WriteFile(filepath.Join(c.dir, item.Cascade+".json"), data, 0o600)
 }
 
 // sweep 删除空闲超过 conversationTTL 的会话及其文件
@@ -420,6 +406,6 @@ func (c *conversations) sweep() {
 			continue
 		}
 		delete(c.items, cascade)
-		os.Remove(filepath.Join(c.dir, cascade+".json"))
+		storage.Remove(filepath.Join(c.dir, cascade+".json"))
 	}
 }

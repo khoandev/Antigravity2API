@@ -964,6 +964,9 @@ export const messages: Catalog = {
     authDirHint: '每個帳號一個子目錄，存放登入憑證與裝置設定檔。',
     runtimeDir: '執行資料目錄',
     runtimeDirHint: '存放請求記錄 requests.db、日誌，以及透過 Files API 上傳的檔案。',
+    postgresURI: 'PostgreSQL 連線位址',
+    postgresURIHint:
+      '選填。留空時請求帳本與狀態保存在本機檔案；填寫後請求帳本、續接狀態與執行狀態檔案保存到 antigravity2api schema，重新啟動服務後生效。',
     hideDock: '隱藏 Dock 圖示',
     hideDockHint: '只在選單列顯示圖示，儲存後立即生效。',
     clientVersion: '模擬用戶端版本',
@@ -1171,6 +1174,7 @@ export const messages: Catalog = {
     environmentHint: '由處理程序環境變數 {key} 決定，修改環境變數並重新啟動服務後生效。',
     loadFailed: '無法讀取設定',
     errListen: '填寫 host:port，連接埠為 1 到 65535，例如 127.0.0.1:8017。',
+    errPostgresURI: '填寫 postgres:// 或 postgresql:// 開頭的位址，或留空。',
     errRequired: '不可空白。',
     errProxy: '每行填寫一個以 http://、https:// 或 socks5:// 開頭且不含路徑的位址，或留空。',
     errPositive: '填寫正整數。',

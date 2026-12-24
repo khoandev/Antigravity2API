@@ -148,7 +148,7 @@ type Detail struct {
 }
 
 // recordFilter 返回范围、筛选、状态码与关键字对应的 SQL 条件与参数
-func recordFilter(query RecordQuery) (string, []any) {
+func recordFilter(query RecordQuery, postgres bool) (string, []any) {
 	clause, args := filterSQL(query.Filters)
 	clause = ` WHERE time >= ? AND time < ?` + clause
 	args = append([]any{query.From.UnixMilli(), query.To.UnixMilli()}, args...)
@@ -158,8 +158,12 @@ func recordFilter(query RecordQuery) (string, []any) {
 	}
 	if query.Search != "" {
 		pattern := likePattern(query.Search)
-		clause += ` AND (id LIKE ? ESCAPE '\' OR client_request_id LIKE ? ESCAPE '\' OR response_id LIKE ? ESCAPE '\'` +
-			` OR cascade_id LIKE ? ESCAPE '\' OR error LIKE ? ESCAPE '\')`
+		like := "LIKE"
+		if postgres {
+			like = "ILIKE"
+		}
+		clause += ` AND (id ` + like + ` ? ESCAPE '\' OR client_request_id ` + like + ` ? ESCAPE '\' OR response_id ` + like + ` ? ESCAPE '\'` +
+			` OR cascade_id ` + like + ` ? ESCAPE '\' OR error ` + like + ` ? ESCAPE '\')`
 		args = append(args, pattern, pattern, pattern, pattern, pattern)
 	}
 	return clause, args
@@ -172,7 +176,7 @@ func likePattern(search string) string {
 
 // Records 按完成时间倒序返回一页请求记录，next 为 nil 表示没有更早的记录
 func (store *Store) Records(ctx context.Context, query RecordQuery) ([]Row, *Cursor, error) {
-	clause, args := recordFilter(query)
+	clause, args := recordFilter(query, store.db.Postgres())
 	if before := query.Before; before != nil {
 		clause += ` AND (time < ? OR time = ? AND id < ?)`
 		args = append(args, before.Time.UnixMilli(), before.Time.UnixMilli(), before.ID)
@@ -211,7 +215,7 @@ func csvText(value string) string {
 
 // ExportRecords 以带 BOM 的 UTF-8 CSV 按完成时间倒序写出范围内全部符合条件的请求记录
 func (store *Store) ExportRecords(ctx context.Context, query RecordQuery, output io.Writer) error {
-	clause, args := recordFilter(query)
+	clause, args := recordFilter(query, store.db.Postgres())
 	rows, err := store.db.QueryContext(ctx, `SELECT `+rowColumns+` FROM requests`+clause+` ORDER BY time DESC, id DESC`, args...)
 	if err != nil {
 		return err

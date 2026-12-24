@@ -8,6 +8,8 @@
 | 管理事件流 `GET /api/events` | 同一组事件 |
 | 请求账本 `RUNTIME_DIR/requests.db` 的 `logs` 表 | 同一组事件中的 WARN 与 ERROR，保留 90 天 |
 
+设置 `POSTGRES_URI` 后，请求账本与 `logs` 表保存到 PostgreSQL 的 `antigravity2api` schema；日志文件仍在 `RUNTIME_DIR/logs/`。
+
 - 三处共用 `LOG_LEVEL` 过滤，只输出不低于该级别的事件；`LOG_LEVEL=error` 时 `logs` 表只存 ERROR
 - 管理事件流的日志保存在服务内存中，达到 2200 条时裁剪为最近 2000 条；新连接先收到其中最近 200 条
 - 管理端“日志”页的实时视图来自管理事件流，保留最近 2000 条；已保存视图来自 `logs` 表

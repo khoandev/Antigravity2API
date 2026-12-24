@@ -16,6 +16,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"github.com/Mag1cFall/Antigravity2API/internal/antigravity"
 	"github.com/Mag1cFall/Antigravity2API/internal/prompt"
 	"github.com/Mag1cFall/Antigravity2API/internal/robustio"
@@ -33,6 +35,7 @@ var Keys = []string{
 	"API_KEY_NAMES",
 	"AUTH_DIR",
 	"RUNTIME_DIR",
+	"POSTGRES_URI",
 	"HIDE_DOCK_ICON",
 	"CLIENT_VERSION",
 	"PROXY",
@@ -71,7 +74,7 @@ var Keys = []string{
 }
 
 // RestartKeys 是重启服务后才生效的配置项，其余项保存后下一次请求生效
-var RestartKeys = []string{"LISTEN", "AUTH_DIR", "RUNTIME_DIR"}
+var RestartKeys = []string{"LISTEN", "AUTH_DIR", "RUNTIME_DIR", "POSTGRES_URI"}
 
 // systemPrompts 是系统提示档位：全保留、中等、激进与自定义
 var systemPrompts = []string{string(prompt.TierFull), string(prompt.TierMedium), string(prompt.TierAggressive), string(prompt.TierCustom)}
@@ -118,6 +121,8 @@ type Config struct {
 	APIKeyNames map[string]string
 	AuthDir     string
 	RuntimeDir  string
+	// PostgresURI 为空时账本与运行状态使用本地文件，非空时保存到 PostgreSQL
+	PostgresURI string
 	// HideDockIcon 为真时 macOS 桌面版只显示菜单栏图标，不显示 Dock 图标
 	HideDockIcon  bool
 	ClientVersion string
@@ -188,7 +193,7 @@ type InvalidValue struct {
 }
 
 // secretKeys 是取值可能含凭据的配置项，无效时不记录原值
-var secretKeys = []string{"API_KEYS", "PROXY", "ADMIN_PASSWORD"}
+var secretKeys = []string{"API_KEYS", "PROXY", "ADMIN_PASSWORD", "POSTGRES_URI"}
 
 // Default 返回可直接启动的默认配置
 func Default() Config {
@@ -312,6 +317,7 @@ func (c *Config) Set(values map[string]string) error {
 	}
 	text("AUTH_DIR", &c.AuthDir)
 	text("RUNTIME_DIR", &c.RuntimeDir)
+	text("POSTGRES_URI", &c.PostgresURI)
 	boolean("HIDE_DOCK_ICON", &c.HideDockIcon)
 	text("CLIENT_VERSION", &c.ClientVersion)
 	text("PROXY", &c.Proxy)
@@ -385,6 +391,7 @@ func (c Config) Values() map[string]string {
 		"API_KEY_NAMES":               formatAPIKeyNames(c.APIKeyNames),
 		"AUTH_DIR":                    c.AuthDir,
 		"RUNTIME_DIR":                 c.RuntimeDir,
+		"POSTGRES_URI":                c.PostgresURI,
 		"HIDE_DOCK_ICON":              strconv.FormatBool(c.HideDockIcon),
 		"CLIENT_VERSION":              c.ClientVersion,
 		"PROXY":                       c.Proxy,
@@ -473,6 +480,7 @@ var checks = []struct {
 		}
 		return nil
 	}},
+	{[]string{"POSTGRES_URI"}, func(c Config) error { return ValidatePostgresURI(c.PostgresURI) }},
 	{[]string{"CLIENT_VERSION"}, func(c Config) error {
 		if !antigravity.IsSupportedVersion(c.ClientVersion) {
 			return fmt.Errorf("CLIENT_VERSION 必须是 %s", strings.Join(antigravity.SupportedVersions(), "、"))
@@ -793,6 +801,178 @@ func SplitList(value string) []string {
 		}
 	}
 	return items
+}
+
+// ValidatePostgresURI validates an optional PostgreSQL connection URI.
+func ValidatePostgresURI(value string) error {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return nil
+	}
+	parsed, err := url.Parse(value)
+	if err != nil || (parsed.Scheme != "postgres" && parsed.Scheme != "postgresql") {
+		return fmt.Errorf("POSTGRES_URI 必须是有效的 postgres:// 或 postgresql:// 地址")
+	}
+	if _, err := pgx.ParseConfig(value); err != nil {
+		return fmt.Errorf("POSTGRES_URI 不是有效的 PostgreSQL 连接地址")
+	}
+	return nil
+}
+
+// MaskPostgresURI hides passwords in the userinfo and password query parameter.
+func MaskPostgresURI(uri string) string {
+	uri = strings.TrimSpace(uri)
+	if uri == "" {
+		return ""
+	}
+	prefix, authority, rest := splitURI(uri)
+	return prefix + maskAuthorityPassword(authority) + maskQueryPassword(rest)
+}
+
+// MergePostgresURI restores masked passwords in submitted from saved.
+func MergePostgresURI(submitted, saved string) string {
+	submitted = strings.TrimSpace(submitted)
+	if submitted == "" {
+		return ""
+	}
+	prefix, authority, rest := splitURI(submitted)
+	return prefix + restoreAuthorityPassword(authority, saved) + restoreQueryPassword(rest, saved)
+}
+
+func splitURI(uri string) (prefix, authority, rest string) {
+	index := strings.Index(uri, "://")
+	if index < 0 {
+		return "", "", uri
+	}
+	start := index + 3
+	end := len(uri)
+	if offset := strings.IndexAny(uri[start:], "/?#"); offset >= 0 {
+		end = start + offset
+	}
+	return uri[:start], uri[start:end], uri[end:]
+}
+
+func maskAuthorityPassword(authority string) string {
+	at := strings.LastIndexByte(authority, '@')
+	if at < 0 {
+		return authority
+	}
+	userinfo := authority[:at]
+	colon := strings.IndexByte(userinfo, ':')
+	if colon < 0 {
+		return authority
+	}
+	return userinfo[:colon+1] + "***" + authority[at:]
+}
+
+func restoreAuthorityPassword(authority, saved string) string {
+	at := strings.LastIndexByte(authority, '@')
+	if at < 0 {
+		return authority
+	}
+	userinfo := authority[:at]
+	colon := strings.IndexByte(userinfo, ':')
+	if colon < 0 || userinfo[colon+1:] != "***" {
+		return authority
+	}
+	password := ""
+	_, savedAuthority, _ := splitURI(saved)
+	if savedAt := strings.LastIndexByte(savedAuthority, '@'); savedAt >= 0 {
+		savedUser := savedAuthority[:savedAt]
+		if savedColon := strings.IndexByte(savedUser, ':'); savedColon >= 0 {
+			password = savedUser[savedColon+1:]
+		}
+	}
+	if password == "" {
+		return userinfo[:colon] + authority[at:]
+	}
+	return userinfo[:colon+1] + password + authority[at:]
+}
+
+func maskQueryPassword(rest string) string {
+	fragment := ""
+	if index := strings.IndexByte(rest, '#'); index >= 0 {
+		rest, fragment = rest[:index], rest[index:]
+	}
+	query := strings.IndexByte(rest, '?')
+	if query < 0 {
+		return rest + fragment
+	}
+	parts := strings.Split(rest[query+1:], "&")
+	changed := false
+	for i, part := range parts {
+		key, value, has := strings.Cut(part, "=")
+		if !has || value == "***" || !isPasswordKey(key) {
+			continue
+		}
+		parts[i] = key + "=***"
+		changed = true
+	}
+	if !changed {
+		return rest + fragment
+	}
+	return rest[:query+1] + strings.Join(parts, "&") + fragment
+}
+
+func restoreQueryPassword(rest, saved string) string {
+	fragment := ""
+	if index := strings.IndexByte(rest, '#'); index >= 0 {
+		rest, fragment = rest[:index], rest[index:]
+	}
+	query := strings.IndexByte(rest, '?')
+	if query < 0 {
+		return rest + fragment
+	}
+	savedPassword, savedOK := queryPassword(saved)
+	parts := strings.Split(rest[query+1:], "&")
+	changed := false
+	for i, part := range parts {
+		key, value, has := strings.Cut(part, "=")
+		if !has || value != "***" || !isPasswordKey(key) {
+			continue
+		}
+		parts[i] = ""
+		if savedOK {
+			parts[i] = key + "=" + savedPassword
+		}
+		changed = true
+	}
+	if !changed {
+		return rest + fragment
+	}
+	filtered := parts[:0]
+	for _, part := range parts {
+		if part != "" {
+			filtered = append(filtered, part)
+		}
+	}
+	if len(filtered) == 0 {
+		return rest[:query] + fragment
+	}
+	return rest[:query+1] + strings.Join(filtered, "&") + fragment
+}
+
+func queryPassword(uri string) (string, bool) {
+	_, _, rest := splitURI(uri)
+	if index := strings.IndexByte(rest, '#'); index >= 0 {
+		rest = rest[:index]
+	}
+	query := strings.IndexByte(rest, '?')
+	if query < 0 {
+		return "", false
+	}
+	for _, part := range strings.Split(rest[query+1:], "&") {
+		key, value, has := strings.Cut(part, "=")
+		if has && isPasswordKey(key) {
+			return value, true
+		}
+	}
+	return "", false
+}
+
+func isPasswordKey(key string) bool {
+	decoded, err := url.QueryUnescape(key)
+	return err == nil && decoded == "password"
 }
 
 // ValidateProxies 校验逗号分隔的代理列表中的每一项

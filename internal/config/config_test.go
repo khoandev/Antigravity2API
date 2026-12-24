@@ -280,6 +280,116 @@ func TestAPIKeyAccounts(t *testing.T) {
 	}
 }
 
+// TestPostgresURIValidation verifies the optional PostgreSQL URI and hidden password errors.
+func TestPostgresURIValidation(t *testing.T) {
+	for _, value := range []string{
+		"",
+		"postgres://user:pass@localhost:5432/db",
+		"postgresql://localhost/db?sslmode=disable",
+		"postgres:///db?host=/var/run/postgresql",
+	} {
+		if err := ValidatePostgresURI(value); err != nil {
+			t.Fatalf("ValidatePostgresURI(%q) = %v", value, err)
+		}
+	}
+	for _, value := range []string{
+		"mysql://user:pass@localhost/db",
+		"localhost:5432",
+		"postgres://user:secret@localhost:badport/db",
+	} {
+		err := ValidatePostgresURI(value)
+		if err == nil {
+			t.Fatalf("ValidatePostgresURI(%q) accepted", value)
+		}
+		if strings.Contains(err.Error(), "secret") {
+			t.Fatalf("error leaks password: %v", err)
+		}
+	}
+}
+
+// TestMaskAndMergePostgresURI verifies masking and password restoration in userinfo and query values.
+func TestMaskAndMergePostgresURI(t *testing.T) {
+	cases := []struct {
+		name   string
+		saved  string
+		mask   string
+		edited string
+	}{
+		{
+			name:  "userinfo password",
+			saved: "postgres://user:secret@db.example:5432/app?sslmode=require",
+			mask:  "postgres://user:***@db.example:5432/app?sslmode=require",
+		},
+		{
+			name:  "encoded userinfo password",
+			saved: "postgresql://user:p%40ss@db.example/app",
+			mask:  "postgresql://user:***@db.example/app",
+		},
+		{
+			name:  "query password",
+			saved: "postgres://user@db.example/app?sslmode=disable&password=secret&application_name=api",
+			mask:  "postgres://user@db.example/app?sslmode=disable&password=***&application_name=api",
+		},
+		{
+			name:  "both passwords",
+			saved: "postgres://user:pass@db.example/app?password=query",
+			mask:  "postgres://user:***@db.example/app?password=***",
+		},
+		{
+			name:   "no password",
+			saved:  "postgres://user@db.example/app",
+			mask:   "postgres://user@db.example/app",
+			edited: "postgres://user@db.example/app?sslmode=disable",
+		},
+	}
+	for _, test := range cases {
+		t.Run(test.name, func(t *testing.T) {
+			if got := MaskPostgresURI(test.saved); got != test.mask {
+				t.Fatalf("MaskPostgresURI = %q, want %q", got, test.mask)
+			}
+			if got := MaskPostgresURI(test.mask); got != test.mask {
+				t.Fatalf("mask not idempotent: %q", got)
+			}
+			submitted := test.mask
+			want := test.saved
+			if test.edited != "" {
+				submitted, want = test.edited, test.edited
+			}
+			if got := MergePostgresURI(submitted, test.saved); got != want {
+				t.Fatalf("MergePostgresURI(%q) = %q, want %q", submitted, got, want)
+			}
+		})
+	}
+	if got := MergePostgresURI("postgres://user:***@db.example/app", "postgres://user@db.example/app"); got != "postgres://user@db.example/app" {
+		t.Fatalf("mask without saved password = %q", got)
+	}
+	if got := MergePostgresURI("postgres://user@db.example/app?password=***", "postgres://user@db.example/app"); got != "postgres://user@db.example/app" {
+		t.Fatalf("query mask without saved password = %q", got)
+	}
+	if got := MergePostgresURI("", "postgres://user:secret@db.example/app"); got != "" {
+		t.Fatalf("empty submitted = %q", got)
+	}
+}
+
+// TestInvalidPostgresURIStaysSecret verifies startup configuration keeps the URI out of invalid values.
+func TestInvalidPostgresURIStaysSecret(t *testing.T) {
+	isolateEnv(t)
+	path := filepath.Join(t.TempDir(), ".env")
+	if err := os.WriteFile(path, []byte("POSTGRES_URI=mysql://user:secret@localhost/db\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := Load(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Invalid) == 0 || cfg.Invalid[0].Key != "POSTGRES_URI" {
+		t.Fatalf("invalid = %+v", cfg.Invalid)
+	}
+	if cfg.Invalid[0].Value != "" || strings.Contains(cfg.Invalid[0].Reason, "secret") {
+		t.Fatalf("invalid leaks value: %+v", cfg.Invalid[0])
+	}
+}
+
 // TestAPIKeyNames 验证 API_KEY_NAMES 按最后一个冒号分隔 key 与备注名，保存后读回同一映射，缺备注名时拒绝
 func TestAPIKeyNames(t *testing.T) {
 	isolateEnv(t)

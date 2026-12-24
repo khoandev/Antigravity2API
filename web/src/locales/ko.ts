@@ -1003,6 +1003,9 @@ export const messages: Catalog = {
     authDirHint: '계정마다 하위 디렉터리 하나에 로그인 자격 증명과 기기 프로필을 저장합니다.',
     runtimeDir: '런타임 데이터 디렉터리',
     runtimeDirHint: '요청 기록 requests.db, 로그, Files API로 업로드한 파일을 저장합니다.',
+    postgresURI: 'PostgreSQL URI',
+    postgresURIHint:
+      '선택 사항. 비워 두면 요청 기록과 상태를 로컬 파일에 보관합니다. 지정하면 요청 기록, 이어하기 상태, 런타임 상태 파일을 antigravity2api 스키마에 저장합니다. 서비스 재시작 후 적용됩니다.',
     hideDock: 'Dock 아이콘 숨기기',
     hideDockHint: '메뉴 막대에만 아이콘을 표시합니다. 저장하면 바로 적용됩니다.',
     clientVersion: '모방 클라이언트 버전',
@@ -1229,6 +1232,7 @@ export const messages: Catalog = {
       '프로세스 환경 변수 {key}에 따라 정해집니다. 환경 변수를 수정하고 서비스를 다시 시작하면 적용됩니다.',
     loadFailed: '설정을 불러올 수 없습니다',
     errListen: 'host:port 형식으로 입력하세요. 포트는 1~65535입니다. 예: 127.0.0.1:8017.',
+    errPostgresURI: 'postgres:// 또는 postgresql:// URI를 입력하거나 비워 두세요.',
     errRequired: '필수 항목입니다.',
     errProxy:
       '한 줄에 하나씩 http://, https:// 또는 socks5://로 시작하고 경로가 없는 주소를 입력하거나 비워 두세요.',

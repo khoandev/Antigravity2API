@@ -1015,6 +1015,9 @@ export const messages: Catalog = {
     runtimeDir: 'Runtime directory',
     runtimeDirHint:
       'Holds the request ledger requests.db, logs and files uploaded through the Files API.',
+    postgresURI: 'PostgreSQL URI',
+    postgresURIHint:
+      'Optional. Empty keeps the ledger and state in local files. When set, the ledger, continuation states and runtime state files are stored in the antigravity2api schema. Takes effect after restart.',
     hideDock: 'Hide Dock icon',
     hideDockHint: 'Show the icon only in the menu bar. Takes effect as soon as you save.',
     clientVersion: 'Simulated client version',
@@ -1239,6 +1242,7 @@ export const messages: Catalog = {
       'Set by the environment variable {key}. Change the environment variable and restart the service to apply.',
     loadFailed: 'Could not load settings',
     errListen: 'Enter host:port with a port from 1 to 65535, for example 127.0.0.1:8017.',
+    errPostgresURI: 'Enter a postgres:// or postgresql:// URI, or leave empty.',
     errRequired: 'Required.',
     errProxy:
       'Enter one address per line starting with http://, https:// or socks5:// without a path, or leave it empty.',

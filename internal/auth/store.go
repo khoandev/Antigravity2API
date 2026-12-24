@@ -8,7 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -19,7 +18,7 @@ import (
 
 	"github.com/Mag1cFall/Antigravity2API/internal/antigravity"
 	"github.com/Mag1cFall/Antigravity2API/internal/proxypool"
-	"github.com/Mag1cFall/Antigravity2API/internal/robustio"
+	"github.com/Mag1cFall/Antigravity2API/internal/storage"
 )
 
 const (
@@ -84,7 +83,7 @@ type Store struct {
 // Open 加载 dir 下各子目录的 account.json 与 token.json，目录不存在时返回空账户库
 func Open(dir string, proxy antigravity.Proxy) (*Store, error) {
 	store := &Store{dir: dir, proxy: proxy, accounts: make(map[string]Account), tokens: make(map[string]*oauth2.Token)}
-	entries, err := os.ReadDir(dir)
+	entries, err := storage.ReadDir(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return store, nil
 	}
@@ -122,7 +121,7 @@ func Open(dir string, proxy antigravity.Proxy) (*Store, error) {
 func (s *Store) Sync() (bool, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	entries, err := os.ReadDir(s.dir)
+	entries, err := storage.ReadDir(s.dir)
 	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return false, err
 	}
@@ -341,7 +340,7 @@ func tokenEmail(token *oauth2.Token) string {
 func (s *Store) Remove(id string) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if err := os.RemoveAll(filepath.Join(s.dir, id)); err != nil {
+	if err := storage.RemoveAll(filepath.Join(s.dir, id)); err != nil {
 		return err
 	}
 	delete(s.accounts, id)
@@ -351,7 +350,7 @@ func (s *Store) Remove(id string) error {
 
 // readJSON 读取并解码 JSON 文件
 func readJSON(path string, out any) error {
-	data, err := os.ReadFile(path)
+	data, err := storage.ReadFile(path)
 	if err != nil {
 		return err
 	}
@@ -367,24 +366,5 @@ func writeJSON(path string, value any) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	temp, err := os.CreateTemp(filepath.Dir(path), "."+filepath.Base(path)+"-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(temp.Name())
-	if _, err := temp.Write(append(data, '\n')); err != nil {
-		temp.Close()
-		return err
-	}
-	if err := temp.Sync(); err != nil {
-		temp.Close()
-		return err
-	}
-	if err := temp.Close(); err != nil {
-		return err
-	}
-	return robustio.Rename(temp.Name(), path)
+	return storage.WriteFile(path, append(data, '\n'), 0o600)
 }

@@ -957,6 +957,9 @@ export const messages = {
     authDirHint: '每个账户一个子目录，保存登录凭据与设备档案。',
     runtimeDir: '运行数据目录',
     runtimeDirHint: '存放请求记录 requests.db、日志与 Files API 上传的文件。',
+    postgresURI: 'PostgreSQL 连接地址',
+    postgresURIHint:
+      '可选。留空时请求账本与状态保存在本地文件；填写后请求账本、续接状态与运行状态文件保存到 antigravity2api schema，重启服务后生效。',
     hideDock: '隐藏 Dock 图标',
     hideDockHint: '只在菜单栏显示图标，保存后立即生效。',
     clientVersion: '模拟客户端版本',
@@ -1162,6 +1165,7 @@ export const messages = {
     environmentHint: '由进程环境变量 {key} 决定，修改环境变量并重启服务后生效。',
     loadFailed: '无法读取设置',
     errListen: '填写 host:port，端口为 1 到 65535，例如 127.0.0.1:8017。',
+    errPostgresURI: '填写 postgres:// 或 postgresql:// 开头的地址，或留空。',
     errRequired: '不能为空。',
     errProxy: '每行填写一个 http://、https:// 或 socks5:// 开头且不带路径的地址，或留空。',
     errPositive: '填写正整数。',
